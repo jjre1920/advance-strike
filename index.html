@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ADVANCE STRIKE - ARREGLO FINAL</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        * { box-sizing: border-box; user-select: none; }
+        body { background: #000; font-family: 'Orbitron', sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; margin: 0; padding: 20px; }
+        #login-menu { background: #000; border: 2px solid #1a1a1a; border-radius: 24px; padding: 32px; width: 380px; text-align: center; }
+        .input-advance { background: #0a0a0a; border: 1px solid #222; padding: 12px 16px; border-radius: 12px; color: white; width: 100%; margin-bottom: 16px; font-family: monospace; font-size: 14px; text-align: center; outline: none; }
+        .input-advance:focus { border-color: #22d3ee; }
+        .btn-practice { background: transparent; border: 2px solid #444; color: #aaa; padding: 14px; border-radius: 12px; font-weight: bold; width: 100%; margin-top: 8px; cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 2px; font-size: 12px; }
+        .btn-practice:hover { border-color: white; color: white; background: rgba(255,255,255,0.05); }
+        .btn-advance { background: transparent; border: 2px solid #22d3ee; color: #22d3ee; padding: 14px; border-radius: 12px; font-weight: bold; width: 100%; margin-top: 8px; cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 2px; font-size: 12px; }
+        .btn-advance:hover { background: #22d3ee; color: black; }
+        #game-view { display: none; flex-direction: column; align-items: center; gap: 16px; }
+        canvas { border: 3px solid #1a1a1a; border-radius: 20px; background: #050505; cursor: none; box-shadow: 0 0 30px rgba(0,0,0,0.5); }
+        .game-header { display: flex; justify-content: space-between; width: 800px; margin-bottom: 8px; }
+        .mode-badge { font-size: 10px; border: 1px solid #333; padding: 6px 12px; border-radius: 20px; letter-spacing: 1px; }
+        .score-board { font-size: 24px; font-weight: 900; }
+        .score-board span { color: #22d3ee; }
+        #win-screen { position: absolute; inset: 0; background: rgba(0,0,0,0.95); display: none; flex-direction: column; align-items: center; justify-content: center; border-radius: 20px; backdrop-filter: blur(4px); z-index: 10; }
+        .relative { position: relative; }
+        button.reload-btn { background: white; color: black; border: none; padding: 12px 32px; border-radius: 40px; font-weight: bold; font-family: inherit; cursor: pointer; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div id="login-menu">
+    <h1 class="text-white text-3xl font-black mb-1">ADVANCE <span class="text-cyan-500">STRIKE</span></h1>
+    <p class="text-[10px] text-zinc-600 mb-6 tracking-[3px]">ARENA v3.0</p>
+    
+    <input type="text" id="nick-input" placeholder="NICKNAME" class="input-advance">
+    
+    <button onclick="accederJuego('NORMAL')" class="btn-practice">🏟️ ARENA PRACTICANTES</button>
+    
+    <div class="border-t border-zinc-800 my-4 pt-4">
+        <input type="password" id="arena-code" placeholder="CÓDIGO ADVANCE" class="input-advance">
+        <button onclick="accederJuego('ADVANCE')" class="btn-advance">⚡ MODO RETAS ADVANCE</button>
+    </div>
+    
+    <p id="error-msg" class="text-red-500 text-[10px] mt-3 hidden uppercase">Código incorrecto</p>
+</div>
+
+<div id="game-view" class="relative">
+    <div class="game-header">
+        <div id="modo-texto" class="mode-badge">MODO: --</div>
+        <div class="score-board"><span id="nick-display">---</span> <span id="score-human">0</span> - <span id="score-cpu">0</span> CPU</div>
+        <div style="width: 80px;"></div>
+    </div>
+    <canvas id="arenaCanvas" width="800" height="500"></canvas>
+    <div id="win-screen">
+        <h2 id="win-message" class="text-3xl font-black mb-4 text-white">GANADOR</h2>
+        <button onclick="location.reload()" class="reload-btn">SALIR AL PANEL</button>
+    </div>
+</div>
+
+<script>
+    const CODIGO_SECRETO = "ADV2026";
+    let puntosJugador = 0;
+    let puntosCPU = 0;
+    let juegoActivo = false;
+    let velocidadCPU = 0.06;
+    let velocidadPelotaBase = 7;
+    let frameId = null;
+
+    function accederJuego(tipo) {
+        const nick = document.getElementById('nick-input').value.trim();
+        const codigoIngresado = document.getElementById('arena-code').value;
+        const errorDiv = document.getElementById('error-msg');
+        
+        if (nick.length < 2) {
+            alert("Ingresa un nickname de al menos 2 caracteres");
+            return;
+        }
+        
+        if (tipo === 'ADVANCE') {
+            if (codigoIngresado !== CODIGO_SECRETO) {
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            velocidadCPU = 0.18;
+            velocidadPelotaBase = 10;
+            document.getElementById('modo-texto').innerHTML = "⚡ MODO ADVANCE";
+            document.getElementById('modo-texto').style.borderColor = "#22d3ee";
+        } else {
+            velocidadCPU = 0.08;
+            velocidadPelotaBase = 7;
+            document.getElementById('modo-texto').innerHTML = "🏟️ MODO PRACTICANTES";
+            document.getElementById('modo-texto').style.borderColor = "#555";
+        }
+        
+        document.getElementById('nick-display').innerText = nick.toUpperCase();
+        document.getElementById('login-menu').style.display = 'none';
+        document.getElementById('game-view').style.display = 'flex';
+        
+        iniciarPartida();
+    }
+    
+    function iniciarPartida() {
+        const canvas = document.getElementById('arenaCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        juegoActivo = true;
+        puntosJugador = 0;
+        puntosCPU = 0;
+        document.getElementById('score-human').innerText = "0";
+        document.getElementById('score-cpu').innerText = "0";
+        document.getElementById('win-screen').style.display = 'none';
+        
+        if (frameId) cancelAnimationFrame(frameId);
+        
+        let pelota = {
+            x: 400,
+            y: 250,
+            dx: velocidadPelotaBase,
+            dy: 3,
+            radio: 8
+        };
+        
+        let jugador = {
+            x: 55,
+            y: 250,
+            radio: 32,
+            color: "#00f2ff"
+        };
+        
+        let cpu = {
+            x: 745,
+            y: 250,
+            radio: 32,
+            color: "#ff44ee"
+        };
+        
+        const alturaGol = 140;
+        let reiniciando = false;
+        let tiempoReinicio = 0;
+        
+        function actualizarPuntuacionUI() {
+            document.getElementById('score-human').innerText = puntosJugador;
+            document.getElementById('score-cpu').innerText = puntosCPU;
+            
+            if (puntosJugador >= 4 || puntosCPU >= 4) {
+                juegoActivo = false;
+                const ganador = puntosJugador >= 4 ? "🏆 ¡VICTORIA! 🏆" : "💀 DERROTA... 💀";
+                document.getElementById('win-message').innerHTML = ganador;
+                document.getElementById('win-screen').style.display = 'flex';
+            }
+        }
+        
+        function reiniciarPelota(quienAnoto) {
+            if (reiniciando) return;
+            reiniciando = true;
+            tiempoReinicio = 20;
+            
+            pelota.x = 400;
+            pelota.y = 250 + (Math.random() - 0.5) * 60;
+            
+            if (quienAnoto === 'cpu') {
+                pelota.dx = velocidadPelotaBase;
+            } else {
+                pelota.dx = -velocidadPelotaBase;
+            }
+            pelota.dy = (Math.random() - 0.5) * 5;
+            
+            actualizarPuntuacionUI();
+        }
+        
+        function dibujar() {
+            if (!juegoActivo) return;
+            
+            ctx.clearRect(0, 0, 800, 500);
+            
+            ctx.fillStyle = "#030308";
+            ctx.fillRect(0, 0, 800, 500);
+            
+            ctx.strokeStyle = "#2a2a3a";
+            ctx.lineWidth = 4;
+            ctx.strokeRect(0, (500 - alturaGol)/2, 6, alturaGol);
+            ctx.strokeRect(794, (500 - alturaGol)/2, 6, alturaGol);
+            
+            ctx.beginPath();
+            ctx.setLineDash([12, 16]);
+            ctx.moveTo(400, 0);
+            ctx.lineTo(400, 500);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            ctx.beginPath();
+            ctx.arc(400, 250, 35, 0, Math.PI * 2);
+            ctx.strokeStyle = "#2a2a3a";
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.arc(pelota.x, pelota.y, pelota.radio, 0, Math.PI * 2);
+            ctx.fillStyle = "white";
+            ctx.fill();
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = "cyan";
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            
+            [jugador, cpu].forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radio, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = p.color;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+            
+            moverYcolision();
+            requestAnimationFrame(dibujar);
+        }
+        
+        function moverYcolision() {
+            if (!juegoActivo) return;
+            
+            if (reiniciando) {
+                tiempoReinicio--;
+                if (tiempoReinicio <= 0) {
+                    reiniciando = false;
+                }
+                return;
+            }
+            
+            pelota.x += pelota.dx;
+            pelota.y += pelota.dy;
+            
+            if (pelota.y - pelota.radio <= 0) {
+                pelota.y = pelota.radio;
+                pelota.dy = -pelota.dy;
+            }
+            if (pelota.y + pelota.radio >= 500) {
+                pelota.y = 500 - pelota.radio;
+                pelota.dy = -pelota.dy;
+            }
+            
+            if (pelota.x - pelota.radio <= 0) {
+                if (pelota.y > (500 - alturaGol)/2 && pelota.y < (500 + alturaGol)/2) {
+                    puntosCPU++;
+                    reiniciarPelota('cpu');
+                } else {
+                    pelota.x = pelota.radio;
+                    pelota.dx = Math.abs(pelota.dx);
+                }
+                return;
+            }
+            
+            if (pelota.x + pelota.radio >= 800) {
+                if (pelota.y > (500 - alturaGol)/2 && pelota.y < (500 + alturaGol)/2) {
+                    puntosJugador++;
+                    reiniciarPelota('jugador');
+                } else {
+                    pelota.x = 800 - pelota.radio;
+                    pelota.dx = -Math.abs(pelota.dx);
+                }
+                return;
+            }
+            
+            const distJug = Math.hypot(pelota.x - jugador.x, pelota.y - jugador.y);
+            if (distJug < pelota.radio + jugador.radio) {
+                let angulo = Math.atan2(pelota.y - jugador.y, pelota.x - jugador.x);
+                let velocidad = Math.hypot(pelota.dx, pelota.dy);
+                pelota.dx = Math.cos(angulo) * Math.max(velocidad, velocidadPelotaBase);
+                pelota.dy = Math.sin(angulo) * Math.max(velocidad, velocidadPelotaBase);
+                
+                const overlap = (pelota.radio + jugador.radio) - distJug;
+                pelota.x += (pelota.x - jugador.x) / distJug * overlap;
+                pelota.y += (pelota.y - jugador.y) / distJug * overlap;
+            }
+            
+            const distCpu = Math.hypot(pelota.x - cpu.x, pelota.y - cpu.y);
+            if (distCpu < pelota.radio + cpu.radio) {
+                let angulo = Math.atan2(pelota.y - cpu.y, pelota.x - cpu.x);
+                let velocidad = Math.hypot(pelota.dx, pelota.dy);
+                pelota.dx = Math.cos(angulo) * Math.max(velocidad, velocidadPelotaBase);
+                pelota.dy = Math.sin(angulo) * Math.max(velocidad, velocidadPelotaBase);
+                
+                const overlap = (pelota.radio + cpu.radio) - distCpu;
+                pelota.x += (pelota.x - cpu.x) / distCpu * overlap * 1.5;
+                pelota.y += (pelota.y - cpu.y) / distCpu * overlap * 1.5;
+            }
+            
+            let objetivo = pelota.y;
+            let diferencia = objetivo - cpu.y;
+            cpu.y += diferencia * velocidadCPU;
+            
+            cpu.y = Math.max(cpu.radio, Math.min(500 - cpu.radio, cpu.y));
+        }
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (!juegoActivo) return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleY = canvas.height / rect.height;
+            let mouseY = (e.clientY - rect.top) * scaleY;
+            mouseY = Math.max(jugador.radio, Math.min(500 - jugador.radio, mouseY));
+            jugador.y = mouseY;
+        });
+        
+        dibujar();
+    }
+</script>
+</body>
+</html>
